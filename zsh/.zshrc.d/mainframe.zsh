@@ -1,10 +1,10 @@
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+[[ -d "$HOME/.platformio/penv/bin" ]] && path=("$HOME/.platformio/penv/bin" $path)
+[[ -d "$HOME/.cargo/bin" ]] && path=("$HOME/.cargo/bin" $path)
 
 # ENV Variables
 export VISUAL="code --wait"
 export EDITOR="code --wait"
-
-[[ -d "$HOME/.platformio/penv/bin" ]] && path=("$HOME/.platformio/penv/bin" $path)
 
 alias backupinit="borgmatic init"
 alias backupcreate="borgmatic create --progress --stats"
