@@ -6,6 +6,7 @@ cargo
 cava
 chafa
 clang
+clang-format
 cliamp
 cmake
 cron
@@ -29,6 +30,8 @@ neovim
 ninja-build
 nmap
 nmon
+qemu-system-x86
+qemu-utils
 ripgrep
 rsync
 serie
@@ -36,6 +39,8 @@ starship
 stow
 superfile
 sway-notification-center
+swtpm
+swtpm-tools
 telnet
 tmatrix
 tmux
