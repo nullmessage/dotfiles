@@ -75,6 +75,7 @@ alias sctl="sudo systemctl"
 alias jrnl="journalctl"
 alias sjrnl="sudo journalctl"
 
+# APT Shortcuts
 alias apu="sudo apt update"
 alias apg="sudo apt upgrade"
 alias apl="sudo apt list --upgradeable"
@@ -83,7 +84,7 @@ alias apa="sudo apt autoremove"
 alias aps="apt search --names-only"
 alias api="sudo apt install"
 
-# Useful Docker aliases
+# Docker aliases
 alias d="docker"
 alias di="docker image"
 alias dc="docker container"
@@ -92,6 +93,11 @@ alias dps="docker ps"
 alias dil="docker image list"
 alias dcl="docker container list"
 alias dvl="docker volume list"
+
+# Tmux Shortcuts
+alias tn="tmux new -s"
+alias tls="tmux list-sessions"
+alias ta="tmux attach -t"
 
 # fnm
 [[ -d "$HOME/.local/share/fnm" ]] && path=("$HOME/.local/share/fnm" $path)
