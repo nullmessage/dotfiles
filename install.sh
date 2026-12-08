@@ -141,6 +141,7 @@ show_summary() {
   summary_item "$do_github" 'GitHub-CLI-Repository'
   summary_item "$do_griffo" "$griffo_label"
   summary_item "$do_packages" 'Pakete aus packages.txt'
+  summary_item "$do_tpm" 'Tmux Plugin Manager (TPM)'
   summary_item "$do_fnm" 'fnm'
   summary_item "$do_pnpm" 'pnpm'
   summary_item "$do_codex" 'Codex CLI'
@@ -481,6 +482,16 @@ set_zsh_as_login_shell() {
   fi
 }
 
+install_tpm() {
+  local tpm_dir="$HOME/.tmux/plugins/tpm"
+  if [[ -e "$tpm_dir" || -L "$tpm_dir" ]]; then
+    printf 'TPM-Pfad existiert bereits: %s; übersprungen.\n' "$tpm_dir"
+    return
+  fi
+  if ! ensure_tools git; then return; fi
+  git clone https://github.com/tmux-plugins/tpm "$tpm_dir"
+}
+
 install_fnm() {
   # Der feste Zielpfad passt zur fnm-Einbindung in zsh/.zshrc.d/all.zsh.
   local fnm_dir="$HOME/.local/share/fnm"
@@ -683,7 +694,7 @@ collect_choices() {
   local package_dir
   local -a stow_labels=()
   do_github=false do_griffo=false use_paid_griffo=false keep_griffo_auth=false
-  do_packages=false do_login_shell=false do_fnm=false do_pnpm=false
+  do_packages=false do_tpm=false do_login_shell=false do_fnm=false do_pnpm=false
   do_codex=false install_node=false do_zap=false do_stow=false
   install_dependencies=false start_zsh=false
   section 'Dotfiles einrichten'
@@ -701,6 +712,8 @@ collect_choices() {
   section 'PROGRAMME'
   if confirm 'Pakete aus packages.txt installieren?' \
     'Aktualisiert zuerst die Paketlisten. Die Paketauswahl erscheint beim Installieren.'; then do_packages=true; fi
+  if confirm 'Tmux Plugin Manager (TPM) installieren?' \
+    'Klont TPM nach ~/.tmux/plugins/tpm.'; then do_tpm=true; fi
   if confirm 'fnm installieren?' 'Verwaltet deine Node.js-Versionen.'; then do_fnm=true; fi
   if confirm 'pnpm installieren?' 'Paketmanager für JavaScript und TypeScript.'; then do_pnpm=true; fi
   if confirm 'Codex CLI installieren?' 'Installiert @openai/codex global für deinen Benutzer mit pnpm.'; then
@@ -720,7 +733,7 @@ collect_choices() {
     "Ziel: $HOME · Pakete: ${stow_labels[*]:-keine}"; then do_stow=true; fi
 
   section 'ABLAUF UND ABSCHLUSS'
-  if "$do_github" || "$do_griffo" || "$do_fnm" || "$do_pnpm" || "$do_zap" || "$do_stow"; then
+  if "$do_github" || "$do_griffo" || "$do_tpm" || "$do_fnm" || "$do_pnpm" || "$do_zap" || "$do_stow"; then
     if confirm 'Fehlende Hilfsprogramme automatisch installieren?' \
       'Erlaubt APT, benötigte Werkzeuge für die gewählten Schritte nachzuinstallieren.'; then install_dependencies=true; fi
   fi
@@ -753,6 +766,7 @@ if "$do_griffo"; then
 fi
 
 if "$do_packages"; then install_packages; fi
+if "$do_tpm"; then install_tpm; fi
 
 if "$do_login_shell"; then set_zsh_as_login_shell; fi
 
