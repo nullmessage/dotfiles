@@ -164,7 +164,9 @@ hl.bind(mainMod .. " + Q", hl.dsp.window.close())
 local layouts = { "master", "dwindle", "scrolling", "monocle" }
 hl.bind(mainMod .. " + M", function()
   local workspace = hl.get_active_workspace()
-  if not workspace then return end
+  if not workspace then
+    return
+  end
 
   local nextLayout = layouts[1]
   for i, layout in ipairs(layouts) do
@@ -186,7 +188,7 @@ hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + Space", hl.dsp.exec_cmd("vicinae toggle"))
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("loginctl terminate-session self"))
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("hyprshutdown"))
 hl.bind(
   mainMod .. " + SHIFT + F",
   hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })

@@ -55,7 +55,7 @@
   },
   "custom/logout": {
     "format": " 󰍃 ",
-    "on-click": "loginctl terminate-session \"$XDG_SESSION_ID\"",
+    "on-click": "hyprshutdown",
     "tooltip": false,
   },
   "custom/reboot": {
