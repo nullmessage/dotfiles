@@ -1,4 +1,7 @@
 encryption_passcommand: sh -c 'cat "$HOME/.local/share/borgmatic/passphrase"'
+verbosity: 1
+progress: true
+statistics: true
 source_directories:
   - /home/heavyrain
 repositories:

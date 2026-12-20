@@ -4,7 +4,6 @@ local colors = require("themes.catppuccin-mocha")
 local terminal = "ghostty"
 local fileManager = "nautilus"
 local mainMod = "SUPER"
-local currentLayout = "dwindle"
 
 hl.monitor({
   output = "eDP-1",
@@ -14,7 +13,6 @@ hl.monitor({
 })
 
 hl.on("hyprland.start", function()
-  hl.config({ general = { layout = currentLayout } })
   hl.exec_cmd("hypridle")
   hl.exec_cmd("awww-daemon")
   hl.exec_cmd("$HOME/.config/hypr/awww-random-wallpaper")
@@ -41,7 +39,7 @@ hl.config({
     resize_on_border = true,
     extend_border_grab_area = true,
     allow_tearing = false,
-    layout = currentLayout,
+    layout = "dwindle",
   },
   decoration = {
     rounding = 6,
@@ -163,13 +161,23 @@ hl.bind(
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("orbit toggle"))
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + Q", hl.dsp.window.close())
+local layouts = { "master", "dwindle", "scrolling", "monocle" }
 hl.bind(mainMod .. " + M", function()
-  currentLayout = currentLayout == "dwindle" and "master" or "dwindle"
-  hl.config({ general = { layout = currentLayout } })
+  local workspace = hl.get_active_workspace()
+  if not workspace then return end
+
+  local nextLayout = layouts[1]
+  for i, layout in ipairs(layouts) do
+    if layout == workspace.tiled_layout then
+      nextLayout = layouts[i % #layouts + 1]
+      break
+    end
+  end
+  hl.workspace_rule({ workspace = tostring(workspace.id), layout = nextLayout })
   hl.exec_cmd(
     string.format(
       "notify-send --app-name=Hyprland 'Layout gewechselt' '%s'",
-      currentLayout == "master" and "Master" or "Dwindle"
+      (nextLayout:gsub("^%l", string.upper))
     )
   )
 end)
@@ -222,10 +230,23 @@ hl.bind(
   { repeating = true }
 )
 
-hl.bind(mainMod .. " + left", hl.dsp.focus({ direction = "l" }))
-hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "r" }))
-hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "u" }))
-hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "d" }))
+local function bindFocus(key, direction, cycle)
+  local focus = hl.dsp.focus({ direction = direction })
+  local switch = hl.dsp.layout(cycle)
+  hl.bind(mainMod .. " + " .. key, function()
+    local workspace = hl.get_active_workspace()
+    if workspace and workspace.tiled_layout == "monocle" then
+      hl.dispatch(switch)
+    else
+      hl.dispatch(focus)
+    end
+  end)
+end
+
+bindFocus("left", "l", "cycleprev")
+bindFocus("right", "r", "cyclenext")
+bindFocus("up", "u", "cycleprev")
+bindFocus("down", "d", "cyclenext")
 
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 
