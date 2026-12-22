@@ -141,6 +141,7 @@ show_summary() {
   summary_item "$do_github" 'GitHub-CLI-Repository'
   summary_item "$do_griffo" "$griffo_label"
   summary_item "$do_packages" 'Pakete aus packages.txt'
+  summary_item "$do_rust" 'Rust stable und Entwicklungskomponenten'
   summary_item "$do_tpm" 'Tmux Plugin Manager (TPM)'
   summary_item "$do_fnm" 'fnm'
   summary_item "$do_pnpm" 'pnpm'
@@ -423,6 +424,30 @@ install_packages() {
   fi
 }
 
+setup_rust() {
+  local rustup=/usr/bin/rustup default_status
+  section 'Rust-Entwicklungsumgebung'
+  if [[ ! -x "$rustup" || $(dpkg-query -W -f='${Status}' -- rustup 2>/dev/null || true) != 'install ok installed' ]]; then
+    hint 'APT-Paket rustup fehlt. Rust übersprungen. Wähle beim nächsten Lauf auch die Paketinstallation.'
+    return
+  fi
+
+  # toolchain install würde eine vorhandene Toolchain aktualisieren.
+  if ! "$rustup" which --toolchain stable rustc >/dev/null 2>&1; then
+    "$rustup" toolchain install stable --profile default --no-self-update
+  fi
+
+  # default ohne Argument prüft den Benutzerstandard unabhängig von Projekt-Overrides.
+  if ! default_status=$("$rustup" default 2>&1); then
+    if [[ "$default_status" != *'no default toolchain configured'* ]]; then
+      printf '%s\n' "$default_status" >&2
+      return 1
+    fi
+    "$rustup" default stable
+  fi
+  "$rustup" component add --toolchain stable rust-analyzer rustfmt clippy rust-src rust-docs
+}
+
 report_missing_packages() {
   local package
   local -a still_missing=()
@@ -694,7 +719,7 @@ collect_choices() {
   local package_dir
   local -a stow_labels=()
   do_github=false do_griffo=false use_paid_griffo=false keep_griffo_auth=false
-  do_packages=false do_tpm=false do_login_shell=false do_fnm=false do_pnpm=false
+  do_packages=false do_rust=false do_tpm=false do_login_shell=false do_fnm=false do_pnpm=false
   do_codex=false install_node=false do_zap=false do_stow=false
   install_dependencies=false start_zsh=false
   section 'Dotfiles einrichten'
@@ -712,6 +737,8 @@ collect_choices() {
   section 'PROGRAMME'
   if confirm 'Pakete aus packages.txt installieren?' \
     'Aktualisiert zuerst die Paketlisten. Die Paketauswahl erscheint beim Installieren.'; then do_packages=true; fi
+  if confirm 'Rust-Entwicklungsumgebung einrichten?' \
+    'Installiert Rust stable mit rust-analyzer, rustfmt, Clippy und Rust-Quellen für VS Code und Neovim.'; then do_rust=true; fi
   if confirm 'Tmux Plugin Manager (TPM) installieren?' \
     'Klont TPM nach ~/.tmux/plugins/tpm.'; then do_tpm=true; fi
   if confirm 'fnm installieren?' 'Verwaltet deine Node.js-Versionen.'; then do_fnm=true; fi
@@ -766,6 +793,7 @@ if "$do_griffo"; then
 fi
 
 if "$do_packages"; then install_packages; fi
+if "$do_rust"; then setup_rust; fi
 if "$do_tpm"; then install_tpm; fi
 
 if "$do_login_shell"; then set_zsh_as_login_shell; fi
