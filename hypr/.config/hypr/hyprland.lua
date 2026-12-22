@@ -13,6 +13,7 @@ hl.monitor({
 })
 
 hl.on("hyprland.start", function()
+  hl.exec_cmd("busctl call org.freedesktop.UPower /org/freedesktop/UPower/KbdBacklight org.freedesktop.UPower.KbdBacklight SetBrightness i 2")
   hl.exec_cmd("hypridle")
   hl.exec_cmd("awww-daemon")
   hl.exec_cmd("$HOME/.config/hypr/awww-random-wallpaper")
