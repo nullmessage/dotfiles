@@ -13,8 +13,9 @@ hl.monitor({
 })
 
 hl.on("hyprland.start", function()
-  hl.exec_cmd("busctl call org.freedesktop.UPower /org/freedesktop/UPower/KbdBacklight org.freedesktop.UPower.KbdBacklight SetBrightness i 2")
-  hl.exec_cmd("hypridle")
+  hl.exec_cmd(
+    "busctl call org.freedesktop.UPower /org/freedesktop/UPower/KbdBacklight org.freedesktop.UPower.KbdBacklight SetBrightness i 2"
+  )
   hl.exec_cmd("awww-daemon")
   hl.exec_cmd("$HOME/.config/hypr/awww-random-wallpaper")
   hl.exec_cmd("waybar")
@@ -190,6 +191,14 @@ hl.bind(mainMod .. " + Space", hl.dsp.exec_cmd("vicinae toggle"))
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("hyprshutdown"))
+hl.bind(
+  mainMod .. " + SHIFT + L",
+  hl.dsp.exec_cmd("hyprshutdown -p 'systemctl reboot'")
+)
+hl.bind(
+  mainMod .. " + SHIFT + P",
+  hl.dsp.exec_cmd("hyprshutdown -p 'systemctl poweroff'")
+)
 hl.bind(
   mainMod .. " + SHIFT + F",
   hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })
