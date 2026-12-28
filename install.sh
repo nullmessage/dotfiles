@@ -148,6 +148,7 @@ show_summary() {
   summary_item "$do_codex" 'Codex CLI'
   if "$do_codex"; then summary_item "$install_node" 'Node.js LTS bei Bedarf'; fi
   summary_item "$do_login_shell" 'Zsh als Login-Shell'
+  summary_item "$do_vicinae" 'Vicinae'
   summary_item "$do_zap" 'Zap für Zsh'
   summary_item "$do_stow" 'Dotfiles mit Stow verknüpfen'
   summary_item "$install_dependencies" 'Fehlende Hilfsprogramme automatisch installieren'
@@ -642,6 +643,23 @@ install_codex() {
   "$global_bin/codex" --version
 }
 
+vicinae_installed() {
+  command -v vicinae >/dev/null || [[ -x /usr/local/bin/vicinae ]]
+}
+
+install_vicinae() {
+  if vicinae_installed; then
+    printf 'Vicinae ist bereits installiert; übersprungen.\n'
+    return
+  fi
+  if ! ensure_tools curl jq; then return; fi
+  prepare_downloads
+  curl -fsSL https://vicinae.com/install -o "$temp_dir/vicinae-install.sh"
+  # Die Systeminstallation wurde bereits bei der Auswahl bestätigt.
+  sudo bash "$temp_dir/vicinae-install.sh" --prefix /usr/local
+  /usr/local/bin/vicinae version
+}
+
 install_zap() {
   local zap_dir=${XDG_DATA_HOME:-$HOME/.local/share}/zap
   if [[ -e "$zap_dir" || -L "$zap_dir" ]]; then
@@ -720,7 +738,7 @@ collect_choices() {
   local -a stow_labels=()
   do_github=false do_griffo=false use_paid_griffo=false keep_griffo_auth=false
   do_packages=false do_rust=false do_tpm=false do_login_shell=false do_fnm=false do_pnpm=false
-  do_codex=false install_node=false do_zap=false do_stow=false
+  do_codex=false install_node=false do_vicinae=false do_zap=false do_stow=false
   install_dependencies=false start_zsh=false
   section 'Dotfiles einrichten'
   hint 'Beantworte zuerst die Fragen. Danach läuft alles automatisch.'
@@ -749,6 +767,9 @@ collect_choices() {
       'Installiert Node.js mit fnm und setzt es als fnm-Standard, falls keine nutzbare Version bereitsteht.'; then install_node=true; fi
   fi
 
+  if confirm 'Vicinae systemweit installieren?' \
+    'Führt den Installer von vicinae.com mit sudo für /usr/local aus. Vorhandene Installationen werden übersprungen.'; then do_vicinae=true; fi
+
   section 'SHELL UND DOTFILES'
   if confirm 'Zsh als Standard-Shell eintragen?' 'Gilt nach vollständigem Ab- und Anmelden.'; then do_login_shell=true; fi
   if confirm 'Zap für Zsh installieren?' 'Deine bestehende .zshrc bleibt erhalten.'; then do_zap=true; fi
@@ -760,13 +781,15 @@ collect_choices() {
     "Ziel: $HOME · Pakete: ${stow_labels[*]:-keine}"; then do_stow=true; fi
 
   section 'ABLAUF UND ABSCHLUSS'
-  if "$do_github" || "$do_griffo" || "$do_tpm" || "$do_fnm" || "$do_pnpm" || "$do_zap" || "$do_stow"; then
+  local needs_vicinae=false
+  if "$do_vicinae" && ! vicinae_installed; then needs_vicinae=true; fi
+  if "$needs_vicinae" || "$do_github" || "$do_griffo" || "$do_tpm" || "$do_fnm" || "$do_pnpm" || "$do_zap" || "$do_stow"; then
     if confirm 'Fehlende Hilfsprogramme automatisch installieren?' \
       'Erlaubt APT, benötigte Werkzeuge für die gewählten Schritte nachzuinstallieren.'; then install_dependencies=true; fi
   fi
   if confirm 'Am Ende Zsh starten?' 'Lädt die neuen Shell-Einstellungen in diesem Terminal.'; then start_zsh=true; fi
 
-  if "$do_github" || "$do_griffo" || "$do_packages" || "$do_login_shell" || "$install_dependencies"; then
+  if "$needs_vicinae" || "$do_github" || "$do_griffo" || "$do_packages" || "$do_login_shell" || "$install_dependencies"; then
     section 'ZUGANGSDATEN'
     hint 'Sudo jetzt bestätigen, damit die Systemschritte später ohne Rückfragen laufen.'
     command sudo -v
@@ -809,6 +832,8 @@ fi
 if "$do_codex"; then
   install_codex
 fi
+
+if "$do_vicinae"; then install_vicinae; fi
 
 if "$do_zap"; then
   install_zap
