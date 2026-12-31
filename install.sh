@@ -26,6 +26,7 @@ temp_dir=''
 sudo_keepalive_pid=''
 # Global, damit die am Paket-Schritt übersprungenen Namen am Ende verfügbar sind.
 missing_packages=()
+selected_packages=()
 
 cleanup_downloads() {
   if [[ -n "$sudo_keepalive_pid" ]]; then
@@ -52,11 +53,31 @@ prepare_downloads() {
 # TERM=dumb schalten sie ab. Die RGB-Werte stammen aus Catppuccin Mocha.
 init_colors() {
   color_heading='' color_yes='' color_muted='' color_reset=''
+  menu_colors=${NEWT_COLORS:-}
   if [[ -t 1 && ! ${NO_COLOR+x} && ${TERM:-dumb} != dumb ]]; then
     color_heading=$'\e[38;2;203;166;247m'
     color_yes=$'\e[38;2;166;227;161m'
     color_muted=$'\e[38;2;166;173;200m'
     color_reset=$'\e[0m'
+
+    # Catppuccin Mocha für whiptail. Ohne Truecolor die Terminalpalette nutzen.
+    local base=black text=white mauve=magenta green=green crust=black
+    if [[ ${COLORTERM:-} == truecolor || ${COLORTERM:-} == 24bit ]]; then
+      base='#1e1e2e' text='#cdd6f4' mauve='#cba6f7' green='#a6e3a1' crust='#11111b'
+    fi
+    menu_colors="
+      root=$text,$base
+      window=$text,$base
+      shadow=$crust,$crust
+      border=$mauve,$base
+      title=$mauve,$base
+      textbox=$text,$base
+      checkbox=$text,$base
+      actcheckbox=$base,$green
+      compactbutton=$mauve,$base
+      button=$base,$mauve
+      actbutton=$base,$green
+    "
   fi
 }
 
@@ -141,6 +162,7 @@ show_summary() {
   summary_item "$do_github" 'GitHub-CLI-Repository'
   summary_item "$do_griffo" "$griffo_label"
   summary_item "$do_packages" 'Pakete aus packages.txt'
+  if "$do_packages"; then hint "${selected_packages[*]}"; fi
   summary_item "$do_rust" 'Rust stable und Entwicklungskomponenten'
   summary_item "$do_tpm" 'Tmux Plugin Manager (TPM)'
   summary_item "$do_fnm" 'fnm'
@@ -382,10 +404,11 @@ add_griffo_repo() {
   sudo install -m 0644 "$temp_dir/deb.griffo.io.list" /etc/apt/sources.list.d/deb.griffo.io.list
 }
 
-install_packages() {
-  local package policy candidate
-  local -a packages=() available_packages=()
-  missing_packages=()
+choose_packages() {
+  local package answer number i exclude
+  local -a packages=() numbers=()
+  local -A marked=()
+  selected_packages=()
   # Zeilen einzeln lesen, Kommentare und Leerzeilen auslassen. Das Array erhält
   # jeden Paketnamen als separates Argument. Auch die letzte Zeile ohne \n zählt.
   while IFS= read -r package || [[ -n "$package" ]]; do
@@ -400,28 +423,100 @@ install_packages() {
     printf 'packages.txt enthält keine Pakete.\n'
     return
   fi
-  printf '\nPakete aus packages.txt:\n'
-  printf '  %s\n' "${packages[@]}"
-  if "$do_packages"; then
-    sudo apt-get update --error-on=any
+  # Bei kleinen Terminals oder ohne whiptail bleibt die Nummernauswahl verfügbar.
+  local rows cols selection
+  local -a items=()
+  if [[ -t 0 && -t 1 && -t 2 && ${TERM:-dumb} != dumb ]] &&
+    command -v whiptail >/dev/null && read -r rows cols < <(stty size) &&
+    ((rows >= 16 && cols >= 64)); then
     for package in "${packages[@]}"; do
-      # policy berücksichtigt die aktivierten Quellen und APT-Prioritäten.
-      # LC_ALL=C hält den Feldnamen Candidate unabhängig von der Systemsprache.
-      policy=$(LC_ALL=C apt-cache policy -- "$package")
-      candidate=$(awk '$1 == "Candidate:" { print $2; exit }' <<<"$policy")
-      if [[ -n "$candidate" && "$candidate" != '(none)' ]]; then
-        available_packages+=("$package")
-      elif [[ $(dpkg-query -W -f='${Status}' -- "$package" 2>/dev/null || true) != 'install ok installed' ]]; then
-        # Ein fehlender Kandidat soll die übrigen Pakete nicht blockieren.
-        # Bereits installierte Pakete gelten auch ohne Quelle nicht als fehlend.
-        missing_packages+=("$package")
-        printf 'Kein APT-Installationskandidat; übersprungen: %s\n' "$package"
-      fi
+      items+=("$package" ON)
     done
-    if ((${#available_packages[@]} > 0)); then
-      # Die Installation wurde bereits am Anfang bestätigt.
-      apt_install "${available_packages[@]}"
+    # Nur die gewählten Namen über FD 3 einlesen. Das Menü bleibt im Terminal.
+    if selection=$(NEWT_COLORS="$menu_colors" whiptail --title 'Pakete aus packages.txt' \
+      --ok-button 'Übernehmen' --cancel-button 'Überspringen' \
+      --noitem --separate-output --output-fd 3 \
+      --checklist 'Pfeiltasten bewegen, Leertaste wählt an oder ab.' \
+      "$((rows - 2))" 62 "$((rows - 11))" "${items[@]}" 3>&1 1>&2); then
+      if [[ -n $selection ]]; then mapfile -t selected_packages <<<"$selection"; fi
+      return 0
+    elif [[ $? == 1 ]]; then
+      return 0
     fi
+    hint 'Checkliste geschlossen. Bitte per Nummer auswählen.'
+  fi
+
+  local count=${#packages[@]}
+  for ((i = 0; i < count; i++)); do
+    printf '    %2d  %-20s' "$((i + 1))" "${packages[i]}"
+    if ((i % 3 == 2 || i == count - 1)); then printf '\n'; fi
+  done
+  hint 'Enter = alle · n = keine · 1 3 5 = nur diese · -1 3 5 = alle ausser diesen'
+  while true; do
+    printf '    Paketauswahl: '
+    if ! IFS= read -r answer; then
+      printf '\nEingabe beendet; Installation abgebrochen.\n' >&2
+      exit 1
+    fi
+    case "${answer,,}" in
+    n | nein | no) return 0 ;;
+    '' | j | ja | y | yes) selected_packages=("${packages[@]}"); return 0 ;;
+    esac
+
+    exclude=false
+    if [[ $answer == -* ]]; then
+      exclude=true
+      answer=${answer#-}
+    fi
+    read -r -a numbers <<<"${answer//,/ }"
+    marked=()
+    for number in "${numbers[@]}"; do
+      if [[ ! $number =~ ^[1-9][0-9]*$ || ${#number} -gt ${#count} ]] || ((number > count)); then
+        hint "Bitte nur Nummern von 1 bis $count eingeben."
+        continue 2
+      fi
+      marked[$number]=1
+    done
+    if ((${#numbers[@]} == 0)); then
+      hint 'Bitte mindestens eine Nummer eingeben.'
+      continue
+    fi
+
+    # Die Reihenfolge der Datei beibehalten und doppelte Nummern nur einmal zählen.
+    for ((i = 1; i <= count; i++)); do
+      if [[ ${marked[$i]:-0} == 1 ]]; then
+        if "$exclude"; then continue; fi
+      elif ! "$exclude"; then
+        continue
+      fi
+      selected_packages+=("${packages[i-1]}")
+    done
+    return 0
+  done
+}
+
+install_packages() {
+  local package policy candidate
+  local -a available_packages=()
+  missing_packages=()
+  sudo apt-get update --error-on=any
+  for package in "${selected_packages[@]}"; do
+    # policy berücksichtigt die aktivierten Quellen und APT-Prioritäten.
+    # LC_ALL=C hält den Feldnamen Candidate unabhängig von der Systemsprache.
+    policy=$(LC_ALL=C apt-cache policy -- "$package")
+    candidate=$(awk '$1 == "Candidate:" { print $2; exit }' <<<"$policy")
+    if [[ -n "$candidate" && "$candidate" != '(none)' ]]; then
+      available_packages+=("$package")
+    elif [[ $(dpkg-query -W -f='${Status}' -- "$package" 2>/dev/null || true) != 'install ok installed' ]]; then
+      # Ein fehlender Kandidat soll die übrigen Pakete nicht blockieren.
+      # Bereits installierte Pakete gelten auch ohne Quelle nicht als fehlend.
+      missing_packages+=("$package")
+      printf 'Kein APT-Installationskandidat; übersprungen: %s\n' "$package"
+    fi
+  done
+  if ((${#available_packages[@]} > 0)); then
+    # Die Installation wurde bereits am Anfang bestätigt.
+    apt_install "${available_packages[@]}"
   fi
 }
 
@@ -429,7 +524,7 @@ setup_rust() {
   local rustup=/usr/bin/rustup default_status
   section 'Rust-Entwicklungsumgebung'
   if [[ ! -x "$rustup" || $(dpkg-query -W -f='${Status}' -- rustup 2>/dev/null || true) != 'install ok installed' ]]; then
-    hint 'APT-Paket rustup fehlt. Rust übersprungen. Wähle beim nächsten Lauf auch die Paketinstallation.'
+    hint 'APT-Paket rustup fehlt. Rust übersprungen. Wähle beim nächsten Lauf auch rustup aus.'
     return
   fi
 
@@ -753,8 +848,9 @@ collect_choices() {
   fi
 
   section 'PROGRAMME'
-  if confirm 'Pakete aus packages.txt installieren?' \
-    'Aktualisiert zuerst die Paketlisten. Die Paketauswahl erscheint beim Installieren.'; then do_packages=true; fi
+  printf '\n  Welche Pakete aus packages.txt möchtest du installieren?\n'
+  choose_packages
+  if ((${#selected_packages[@]} > 0)); then do_packages=true; fi
   if confirm 'Rust-Entwicklungsumgebung einrichten?' \
     'Installiert Rust stable mit rust-analyzer, rustfmt, Clippy und Rust-Quellen für VS Code und Neovim.'; then do_rust=true; fi
   if confirm 'Tmux Plugin Manager (TPM) installieren?' \
