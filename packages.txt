@@ -12,6 +12,7 @@ cmake
 cron
 curl
 difftastic
+du-dust
 eza
 fastfetch
 fd-find
