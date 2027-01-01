@@ -27,3 +27,25 @@ gui:
       - "#cdd6f4"
     authorColors:
       "*": "#b4befe"
+
+git:
+  diffRenderers:
+    - name: Delta
+      command: >-
+        delta --{{colorScheme}}
+        --paging=never
+        --line-numbers
+        --hyperlinks
+        --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
+        {{if gt .width 160}}--side-by-side{{end}}
+
+    - name: Difftastic
+      type: extDiff
+      command: >-
+        difft --color=always
+        --background={{colorScheme}}
+        --context={{diffContext}}
+
+    - name: Native
+      type: builtin
+      lineNumbers: true
