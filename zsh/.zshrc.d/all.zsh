@@ -19,13 +19,11 @@ compinit
 
 if (( $+functions[plug] )); then
   plug "zap-zsh/sudo"
-  plug "zsh-users/zsh-history-substring-search"
   plug "chivalryq/git-alias"
   plug "MichaelAquilina/zsh-you-should-use"
 
   # fzf-tab must precede plugins that wrap completion widgets
   if (( $+commands[fzf] )); then
-    plug "zap-zsh/fzf"
     plug "Aloxaf/fzf-tab"
   fi
   plug "zsh-users/zsh-autosuggestions"
@@ -44,6 +42,7 @@ function t {
 }
 
 # Misc aliases
+alias vmc="vm-curator"
 alias spider="telnet dx.da0bcc.de 7300"
 alias nmon="NMON=lncjJ nmon -B -s 1"
 alias c="clear"
@@ -108,6 +107,17 @@ if (( $+commands[fnm] )); then
   eval "$(fnm env --use-on-cd --shell zsh)"
 fi
 
+# starship
 if (( $+commands[starship] )); then
   eval "$(starship init zsh)"
+fi
+
+# zoxide
+if (( $+commands[zoxide] )); then
+  eval "$(zoxide init --cmd cd zsh)"
+fi
+
+# Atuin
+if (( $+commands[atuin] )); then
+  eval "$(atuin init zsh)"
 fi

@@ -1,3 +1,4 @@
+atuin
 bat
 borgbackup
 btm
@@ -56,4 +57,5 @@ wget
 yazi
 yt-dlp
 zip
+zoxide
 zsh

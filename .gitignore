@@ -31,3 +31,7 @@ vim/.vim/.netrwhist
 !vim/.vim/backup/.gitkeep
 !vim/.vim/swap/.gitkeep
 !vim/.vim/undo/.gitkeep
+
+# Atuin
+/atuin/.atuin/*
+!/atuin/.atuin/config.toml
