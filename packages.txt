@@ -21,6 +21,7 @@ gh
 ghostty
 git
 git-flow
+glow
 gpg
 lazygit
 luarocks
