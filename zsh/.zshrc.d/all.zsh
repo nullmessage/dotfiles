@@ -3,6 +3,9 @@
 export PNPM_HOME="$HOME/.local/share/pnpm"
 [[ -d "$PNPM_HOME/bin" ]] && path=("$PNPM_HOME/bin" $path)
 
+# Glow Style
+export GLOW_STYLE="${XDG_CONFIG_HOME:-$HOME/.config}/glow/mocha.json"
+
 # Load Zap when installed
 if [[ -r "${XDG_DATA_HOME:-$HOME/.local/share}/zap/zap.zsh" ]]; then
   source "${XDG_DATA_HOME:-$HOME/.local/share}/zap/zap.zsh"
